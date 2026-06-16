@@ -1,0 +1,785 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  ClipboardCheck, 
+  LayoutDashboard, 
+  AlertCircle, 
+  CheckCircle2, 
+  Info, 
+  Trash2,
+  Settings,
+  Flame,
+  Camera,
+  Lightbulb,
+  Wind,
+  Droplets,
+  Save,
+  FilePlus,
+  FileSpreadsheet,
+  FileText,
+  History,
+  Activity
+} from 'lucide-react';
+import { 
+  PieChart, 
+  Pie, 
+  Cell, 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip as RechartsTooltip, 
+  Legend, 
+  ResponsiveContainer 
+} from 'recharts';
+
+// --- ข้อมูลเริ่มต้นที่ถอดมาจากไฟล์ CSV ---
+const INITIAL_CATEGORIES = [
+  {
+    id: 'A',
+    title: 'A. Bucket Wheel',
+    shortTitle: 'BW',
+    icon: <Settings className="w-5 h-5" />,
+    items: [
+      { id: 'A1', name: 'Inverter DSU' },
+      { id: 'A2', name: 'Inverter INU' },
+      { id: 'A3', name: 'Motor Drive 1250kW' },
+      { id: 'A4', name: 'Winding Temp Motor Drive' },
+      { id: 'A5', name: 'Bearing Temp Motor Drive' },
+      { id: 'A6', name: 'Anti Condensation Heater' },
+      { id: 'A7', name: 'Motor Brake' },
+      { id: 'A8', name: 'Limit Motor Brake Sensor' },
+      { id: 'A9', name: 'Speed Sensor' },
+      { id: 'A10', name: 'Oil level Gearbox' },
+      { id: 'A11', name: 'Oil temp Gearbox' },
+      { id: 'A12', name: 'Oil pressure Gearbox' },
+      { id: 'A13', name: 'Oil Filter Gearbox' }
+    ]
+  },
+  {
+    id: 'F',
+    title: 'F. Hoisting',
+    shortTitle: 'Hoisting',
+    icon: <Settings className="w-5 h-5" />,
+    items: [
+      { id: 'F1', name: 'Cylinder 1 Pressure Sensor' },
+      { id: 'F2', name: 'Cylinder 1 Position Sensor' },
+      { id: 'F3', name: 'Cylinder 2 Pressure Sensor' },
+      { id: 'F4', name: 'Cylinder 2 Position Sensor' }
+    ]
+  },
+  {
+    id: 'G',
+    title: 'G. Crawler',
+    shortTitle: 'Crawler',
+    icon: <Settings className="w-5 h-5" />,
+    items: [
+      { id: 'G1', name: 'Transverse Inclination Sensor' },
+      { id: 'G2', name: 'Longitunal Inclination Sensor' },
+      { id: 'G3', name: 'Inverter MD1' },
+      { id: 'G4', name: 'Motor Drive 160kW MD1' },
+      { id: 'G5', name: 'Winding Temp Motor Drive MD1' },
+      { id: 'G6', name: 'Bearing Temp Motor Drive MD1' }
+    ]
+  },
+  {
+    id: 'LUB',
+    title: 'Lubrication',
+    shortTitle: 'Lube',
+    icon: <Droplets className="w-5 h-5" />,
+    items: [
+      { id: 'LUB1', name: 'S1 (Substructure BWE)' },
+      { id: 'LUB2', name: 'S2 (Platform and BW boom)' },
+      { id: 'LUB3', name: 'S3 (Discharge boom)' },
+      { id: 'LUB4', name: 'S4 (Pinion Main slew)' },
+      { id: 'LUB5', name: 'S5 (Pinion Discharge boom)' }
+    ]
+  },
+  {
+    id: 'FIRE',
+    title: 'Fire Alarm',
+    shortTitle: 'Fire',
+    icon: <Flame className="w-5 h-5" />,
+    items: [
+      { id: 'FIRE1', name: 'Cabin Ceiling' },
+      { id: 'FIRE2', name: 'EH1 Ceiling' },
+      { id: 'FIRE3', name: 'EH1 Under Floor' },
+      { id: 'FIRE4', name: 'EH2 Ceiling' },
+      { id: 'FIRE5', name: 'EH2 Under Floor' }
+    ]
+  },
+  {
+    id: 'CCTV',
+    title: 'CCTV',
+    shortTitle: 'CCTV',
+    icon: <Camera className="w-5 h-5" />,
+    items: [
+      { id: 'CCTV1', name: 'Bucket Wheel' },
+      { id: 'CCTV2', name: 'Discharge Belt (C2)' },
+      { id: 'CCTV3', name: 'Cabin' },
+      { id: 'CCTV4', name: 'E-house2' }
+    ]
+  },
+  {
+    id: 'LIGHT',
+    title: 'Lighting',
+    shortTitle: 'Light',
+    icon: <Lightbulb className="w-5 h-5" />,
+    items: [
+      { id: 'LIGHT1', name: 'Discharge Lighting' },
+      { id: 'LIGHT2', name: 'Bucket Wheel Lighting' },
+      { id: 'LIGHT3', name: 'General Lighting' }
+    ]
+  },
+  {
+    id: 'AIR',
+    title: 'Air Condition',
+    shortTitle: 'Air',
+    icon: <Wind className="w-5 h-5" />,
+    items: [
+      { id: 'AIR1', name: 'Cabin unit 1' },
+      { id: 'AIR2', name: 'Cabin unit 2' },
+      { id: 'AIR3', name: 'E-house 1 unit 1' },
+      { id: 'AIR4', name: 'E-house 1 unit 2' },
+      { id: 'AIR5', name: 'E-house 1 unit 3' }
+    ]
+  }
+];
+
+// สีสำหรับกราฟ
+const COLORS = {
+  normal: '#22c55e', // green-500
+  abnormal: '#ef4444', // red-500
+  pending: '#94a3b8' // slate-400
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  
+  // ข้อมูลส่วนหัว (Metadata) ปัจจุบัน
+  const [metadata, setMetadata] = useState({
+    machineName: '',
+    date: new Date().toISOString().split('T')[0],
+    inspector: '',
+    smu: '',
+  });
+
+  // ข้อมูลการตรวจสอบปัจจุบัน
+  const [checklistData, setChecklistData] = useState({});
+
+  // ประวัติการบันทึก
+  const [savedHistory, setSavedHistory] = useState([]);
+
+  // โหลดข้อมูลจาก LocalStorage ตอนเปิดแอป
+  useEffect(() => {
+    const savedMeta = localStorage.getItem('bwe_metadata');
+    const savedData = localStorage.getItem('bwe_checklist');
+    const history = localStorage.getItem('bwe_history');
+    
+    if (savedMeta) setMetadata(JSON.parse(savedMeta));
+    if (savedData) setChecklistData(JSON.parse(savedData));
+    if (history) setSavedHistory(JSON.parse(history));
+  }, []);
+
+  // บันทึกข้อมูลลง LocalStorage ทุกครั้งที่มีการเปลี่ยนแปลง (Auto-save ร่างปัจจุบัน)
+  useEffect(() => {
+    localStorage.setItem('bwe_metadata', JSON.stringify(metadata));
+    localStorage.setItem('bwe_checklist', JSON.stringify(checklistData));
+    localStorage.setItem('bwe_history', JSON.stringify(savedHistory));
+  }, [metadata, checklistData, savedHistory]);
+
+  // ฟังก์ชันอัปเดตสถานะ (ปกติ/ผิดปกติ)
+  const handleStatusChange = (itemId, status) => {
+    setChecklistData(prev => ({
+      ...prev,
+      [itemId]: { ...prev[itemId], status }
+    }));
+  };
+
+  // ฟังก์ชันอัปเดตหมายเหตุ
+  const handleRemarkChange = (itemId, remark) => {
+    setChecklistData(prev => ({
+      ...prev,
+      [itemId]: { ...prev[itemId], remark }
+    }));
+  };
+
+  // 1. ฟังก์ชัน "เริ่มใหม่" (New)
+  const handleNewRecord = () => {
+    if(window.confirm('คุณต้องการล้างฟอร์มเพื่อเริ่มประเมินเครื่องจักรตัวใหม่ใช่หรือไม่? (ข้อมูลที่ยังไม่กดบันทึกจะหายไป)')) {
+      setMetadata({
+        machineName: '',
+        date: new Date().toISOString().split('T')[0],
+        inspector: '',
+        smu: '',
+      });
+      setChecklistData({});
+      setActiveTab('checklist');
+    }
+  };
+
+  // 2. ฟังก์ชัน "บันทึก" (Save)
+  const handleSaveRecord = () => {
+    if (!metadata.machineName) {
+      alert('กรุณาระบุชื่อเครื่องจักร ก่อนทำการบันทึกข้อมูล');
+      return;
+    }
+    
+    const newRecord = {
+      id: Date.now().toString(),
+      metadata: { ...metadata },
+      checklistData: { ...checklistData },
+      timestamp: new Date().toLocaleString('th-TH')
+    };
+
+    setSavedHistory(prev => [newRecord, ...prev]);
+    alert('บันทึกข้อมูลการประเมินเรียบร้อยแล้ว ดูข้อมูลได้ที่แท็บ "ประวัติ"');
+  };
+
+  // 3. ฟังก์ชัน Export เป็น Excel
+  const handleExportExcel = (metaToExport, dataToExport) => {
+    let csvContent = "\uFEFF"; 
+    csvContent += "รายงานการตรวจสอบ Safety Device Bucket Wheel Excavator\n\n";
+    csvContent += `ชื่อเครื่องจักร / รหัส,${metaToExport.machineName}\n`;
+    csvContent += `วันที่ตรวจสอบ,${metaToExport.date}\n`;
+    csvContent += `SMU.,${metaToExport.smu}\n`;
+    csvContent += `ผู้ทำการตรวจสอบ,${metaToExport.inspector}\n\n`;
+    csvContent += "หมวดหมู่,อุปกรณ์,ผลการตรวจสอบ,หมายเหตุ\n";
+
+    INITIAL_CATEGORIES.forEach(category => {
+      category.items.forEach(item => {
+        const itemData = dataToExport[item.id] || {};
+        let statusText = 'รอตรวจสอบ';
+        if (itemData.status === 'normal') statusText = 'ปกติ';
+        if (itemData.status === 'abnormal') statusText = 'ผิดปกติ';
+        
+        const remarkText = itemData.remark ? `"${itemData.remark.replace(/"/g, '""')}"` : '';
+        
+        csvContent += `"${category.title}","${item.name}","${statusText}",${remarkText}\n`;
+      });
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `BWE_Inspection_${metaToExport.machineName || 'Report'}_${metaToExport.date}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // 4. ฟังก์ชัน Export เป็น PDF
+  const handleExportPDF = () => {
+    window.print();
+  };
+
+  // ลบประวัติ
+  const handleDeleteHistory = (id) => {
+    if(window.confirm('คุณต้องการลบประวัติการประเมินรายการนี้ใช่หรือไม่?')) {
+      setSavedHistory(prev => prev.filter(record => record.id !== id));
+    }
+  };
+
+  // คำนวณสถิติและข้อมูลสำหรับกราฟ
+  const stats = useMemo(() => {
+    let total = 0;
+    let normal = 0;
+    let abnormal = 0;
+    let pending = 0;
+    let abnormalItemsList = [];
+    
+    // ข้อมูลสำหรับ Bar Chart (แยกตามหมวดหมู่)
+    let categoryStats = [];
+
+    INITIAL_CATEGORIES.forEach(category => {
+      let catNormal = 0;
+      let catAbnormal = 0;
+      let catPending = 0;
+
+      category.items.forEach(item => {
+        total++;
+        const itemData = checklistData[item.id];
+        if (itemData?.status === 'normal') {
+          normal++;
+          catNormal++;
+        } else if (itemData?.status === 'abnormal') {
+          abnormal++;
+          catAbnormal++;
+          abnormalItemsList.push({
+            catTitle: category.title,
+            name: item.name,
+            remark: itemData.remark || '-'
+          });
+        } else {
+          pending++;
+          catPending++;
+        }
+      });
+
+      categoryStats.push({
+        name: category.shortTitle,
+        ปกติ: catNormal,
+        ผิดปกติ: catAbnormal,
+        รอตรวจ: catPending
+      });
+    });
+
+    const progress = total === 0 ? 0 : Math.round(((normal + abnormal) / total) * 100);
+    
+    // ข้อมูลสำหรับ Pie Chart (ภาพรวม)
+    const overallData = [
+      { name: 'ปกติ', value: normal, color: COLORS.normal },
+      { name: 'ผิดปกติ', value: abnormal, color: COLORS.abnormal },
+      { name: 'รอตรวจสอบ', value: pending, color: COLORS.pending }
+    ];
+
+    return { total, normal, abnormal, pending, progress, abnormalItemsList, overallData, categoryStats };
+  }, [checklistData]);
+
+  // Custom Label สำหรับ Pie Chart
+  const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
+    if (percent === 0) return null;
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+  
+    return (
+      <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize="12" fontWeight="bold">
+        {`${(percent * 100).toFixed(0)}%`}
+      </text>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800 font-sans pb-24" style={{ fontFamily: "'Prompt', sans-serif" }}>
+      {/* CSS และ Print Styles */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap');
+        
+        @media print {
+          .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          body { background-color: white !important; }
+          .bg-white { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+          .pb-24 { padding-bottom: 0 !important; }
+          .animate-in { animation: none !important; }
+          .page-break-before { page-break-before: always; }
+          .page-break-inside-avoid { page-break-inside: avoid; }
+        }
+      `}} />
+
+      {/* Header */}
+      <header className="bg-blue-700 text-white p-4 shadow-md sticky top-0 z-10 no-print">
+        <h1 className="text-xl font-bold text-center">BWE Inspection System</h1>
+      </header>
+
+      {/* ส่วนหัวเรื่องสำหรับตอน Print */}
+      <div className="hidden print-only text-center py-6">
+        <h1 className="text-2xl font-bold mb-2">รายงานการตรวจสอบ Safety Device Bucket Wheel Excavator</h1>
+        <p className="text-slate-600">พิมพ์เมื่อ: {new Date().toLocaleString('th-TH')}</p>
+      </div>
+
+      {/* Main Content */}
+      <main className="p-4 max-w-4xl mx-auto">
+        
+        {/* --- DASHBOARD TAB --- */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6 animate-in fade-in">
+            
+            {/* Action Bar */}
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 no-print">
+              <h2 className="font-semibold text-sm text-slate-500 mb-3 uppercase tracking-wider">เครื่องมือจัดการข้อมูลปัจจุบัน</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <button onClick={handleSaveRecord} className="flex flex-col items-center justify-center p-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors border border-blue-200">
+                  <Save className="w-6 h-6 mb-1" />
+                  <span className="text-sm font-medium">บันทึกข้อมูล</span>
+                </button>
+                <button onClick={handleNewRecord} className="flex flex-col items-center justify-center p-3 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg transition-colors border border-slate-200">
+                  <FilePlus className="w-6 h-6 mb-1" />
+                  <span className="text-sm font-medium">เริ่มใหม่ (New)</span>
+                </button>
+                <button onClick={() => handleExportExcel(metadata, checklistData)} className="flex flex-col items-center justify-center p-3 bg-green-50 hover:bg-green-100 text-green-700 rounded-lg transition-colors border border-green-200">
+                  <FileSpreadsheet className="w-6 h-6 mb-1" />
+                  <span className="text-sm font-medium">Export Excel</span>
+                </button>
+                <button onClick={handleExportPDF} className="flex flex-col items-center justify-center p-3 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg transition-colors border border-red-200">
+                  <FileText className="w-6 h-6 mb-1" />
+                  <span className="text-sm font-medium">Export PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Metadata Summary */}
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 text-sm page-break-inside-avoid">
+              <h2 className="font-semibold text-lg mb-3 flex items-center gap-2"><Info className="w-5 h-5 text-blue-600"/> ข้อมูลเครื่องจักร</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div><span className="text-slate-500 block text-xs">ชื่อเครื่องจักร:</span> <span className="font-medium text-base">{metadata.machineName || '-'}</span></div>
+                <div><span className="text-slate-500 block text-xs">วันที่:</span> <span className="font-medium text-base">{metadata.date || '-'}</span></div>
+                <div><span className="text-slate-500 block text-xs">SMU:</span> <span className="font-medium text-base">{metadata.smu || '-'}</span></div>
+                <div><span className="text-slate-500 block text-xs">ผู้ตรวจสอบ:</span> <span className="font-medium text-base">{metadata.inspector || '-'}</span></div>
+              </div>
+            </div>
+
+            {/* Progress & Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 page-break-inside-avoid">
+              {/* Progress */}
+              <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <h2 className="font-semibold text-lg mb-2">ความคืบหน้าการตรวจสอบ</h2>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-4xl font-bold text-blue-600">{stats.progress}%</span>
+                  <div className="text-right">
+                    <div className="text-sm text-slate-500">ตรวจสอบแล้ว</div>
+                    <div className="font-medium">{stats.normal + stats.abnormal} / {stats.total} รายการ</div>
+                  </div>
+                </div>
+                <div className="w-full bg-slate-100 rounded-full h-4 mt-4 overflow-hidden border border-slate-200">
+                  <div className="bg-blue-600 h-full transition-all duration-500" style={{ width: `${stats.progress}%` }}></div>
+                </div>
+              </div>
+
+              {/* Number Cards */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-green-50 p-4 rounded-xl border border-green-200 flex flex-col items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6 text-green-600 mb-1" />
+                  <span className="text-2xl font-bold text-green-700">{stats.normal}</span>
+                  <span className="text-xs text-green-600 mt-1 font-medium">ปกติ</span>
+                </div>
+                <div className="bg-red-50 p-4 rounded-xl border border-red-200 flex flex-col items-center justify-center">
+                  <AlertCircle className="w-6 h-6 text-red-600 mb-1" />
+                  <span className="text-2xl font-bold text-red-700">{stats.abnormal}</span>
+                  <span className="text-xs text-red-600 mt-1 font-medium">ผิดปกติ</span>
+                </div>
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col items-center justify-center">
+                  <ClipboardCheck className="w-6 h-6 text-slate-500 mb-1" />
+                  <span className="text-2xl font-bold text-slate-700">{stats.pending}</span>
+                  <span className="text-xs text-slate-500 mt-1 font-medium">รอตรวจสอบ</span>
+                </div>
+              </div>
+            </div>
+
+            {/* --- CHARTS SECTION --- */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 page-break-inside-avoid">
+              
+              {/* Pie Chart: สัดส่วนภาพรวม */}
+              <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                <h2 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-blue-600" />
+                  สัดส่วนสถานะภาพรวม
+                </h2>
+                <div className="flex-1 min-h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={stats.overallData}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={renderCustomizedLabel}
+                        outerRadius={90}
+                        innerRadius={40}
+                        fill="#8884d8"
+                        dataKey="value"
+                      >
+                        {stats.overallData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip 
+                        contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontFamily: 'Prompt' }}
+                      />
+                      <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontFamily: 'Prompt', fontSize: '14px' }}/>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Bar Chart: แยกตามระบบ */}
+              <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                <h2 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-blue-600" />
+                  สถานะแยกตามระบบ (หมวดหมู่)
+                </h2>
+                <div className="flex-1 min-h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={stats.categoryStats}
+                      margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                      <XAxis dataKey="name" tick={{fontSize: 12, fontFamily: 'Prompt'}} interval={0} angle={-45} textAnchor="end" height={60} />
+                      <YAxis tick={{fontSize: 12, fontFamily: 'Prompt'}} />
+                      <RechartsTooltip 
+                        contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontFamily: 'Prompt' }}
+                        cursor={{fill: '#f1f5f9'}}
+                      />
+                      <Legend wrapperStyle={{ fontFamily: 'Prompt', fontSize: '12px' }}/>
+                      <Bar dataKey="ผิดปกติ" stackId="a" fill={COLORS.abnormal} radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="ปกติ" stackId="a" fill={COLORS.normal} radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="รอตรวจ" stackId="a" fill={COLORS.pending} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Abnormal Items List */}
+            <div className="bg-white p-5 rounded-xl shadow-sm border border-red-200 page-break-inside-avoid">
+              <h2 className="font-semibold text-lg text-red-600 mb-4 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" />
+                รายการที่พบความผิดปกติต้องแก้ไข
+              </h2>
+              
+              {stats.abnormalItemsList.length === 0 ? (
+                <div className="text-center py-8 text-slate-500 text-sm bg-slate-50 rounded-lg border border-dashed border-slate-300">
+                  <CheckCircle2 className="w-8 h-8 text-green-400 mx-auto mb-2" />
+                  ยอดเยี่ยม! ไม่พบรายการอุปกรณ์ที่ผิดปกติจากการประเมิน
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {stats.abnormalItemsList.map((item, idx) => (
+                    <div key={idx} className="p-3 bg-red-50 rounded-lg border border-red-100 flex flex-col md:flex-row md:items-center gap-3">
+                      <div className="md:w-1/3">
+                        <div className="text-xs text-red-500 font-bold mb-1">{item.catTitle}</div>
+                        <div className="font-medium text-slate-800">{item.name}</div>
+                      </div>
+                      <div className="flex-1 text-sm text-slate-700 bg-white p-2.5 rounded border border-red-100 shadow-sm">
+                        <span className="font-bold text-red-600 mr-1">หมายเหตุ:</span>
+                        {item.remark}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+          </div>
+        )}
+
+        {/* --- CHECKLIST TAB --- */}
+        {(activeTab === 'checklist' || activeTab === 'dashboard') && (
+          <div className={`${activeTab !== 'checklist' ? 'hidden print-only page-break-before' : 'animate-in fade-in'} space-y-6 mt-6`}>
+            
+            <div className="print-only text-xl font-bold mb-4">รายละเอียดการตรวจสอบรายอุปกรณ์</div>
+
+            {/* Form ข้อมูลทั่วไป */}
+            <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+              <h2 className="font-semibold text-lg mb-4 text-blue-800 border-b pb-2">ข้อมูลผู้ประเมินและเครื่องจักร</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">ชื่อเครื่องจักร / รหัส</label>
+                  <input 
+                    type="text" 
+                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow"
+                    value={metadata.machineName}
+                    onChange={e => setMetadata({...metadata, machineName: e.target.value})}
+                    placeholder="ระบุชื่อเครื่องจักร"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">วันที่ตรวจสอบ</label>
+                  <input 
+                    type="date" 
+                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow"
+                    value={metadata.date}
+                    onChange={e => setMetadata({...metadata, date: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">SMU.</label>
+                  <input 
+                    type="text" 
+                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow"
+                    value={metadata.smu}
+                    onChange={e => setMetadata({...metadata, smu: e.target.value})}
+                    placeholder="เลขไมล์ / ชั่วโมงการทำงาน"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">ผู้ทำการตรวจสอบ (ช่างไฟฟ้า)</label>
+                  <input 
+                    type="text" 
+                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-shadow"
+                    value={metadata.inspector}
+                    onChange={e => setMetadata({...metadata, inspector: e.target.value})}
+                    placeholder="ชื่อ-นามสกุล ผู้ตรวจสอบ"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* รายการ Checklist */}
+            <div className="flex justify-between items-end mb-2 mt-8 no-print">
+              <h2 className="font-bold text-xl text-slate-800">รายการประเมิน</h2>
+            </div>
+
+            {INITIAL_CATEGORIES.map((category) => (
+              <div key={category.id} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6 page-break-inside-avoid">
+                <div className="bg-slate-50 border-b border-slate-200 p-4 flex items-center gap-3">
+                  <div className="bg-blue-100 text-blue-700 p-2 rounded-lg no-print">
+                    {category.icon}
+                  </div>
+                  <h3 className="font-semibold text-lg text-slate-800">{category.title}</h3>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {category.items.map((item, index) => {
+                    const status = checklistData[item.id]?.status;
+                    const remark = checklistData[item.id]?.remark || '';
+
+                    return (
+                      <div key={item.id} className="p-4 hover:bg-slate-50 transition-colors">
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          
+                          {/* ชื่อรายการ */}
+                          <div className="flex-1">
+                            <span className="text-slate-400 text-sm mr-2">{index + 1}.</span>
+                            <span className="font-medium text-slate-700">{item.name}</span>
+                          </div>
+
+                          {/* ปุ่มเลือกสถานะ (โหมดหน้าจอ) */}
+                          <div className="flex shrink-0 gap-2 no-print">
+                            <button
+                              onClick={() => handleStatusChange(item.id, 'normal')}
+                              className={`flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border font-medium transition-all ${
+                                status === 'normal' 
+                                  ? 'bg-green-500 border-green-600 text-white shadow-inner' 
+                                  : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              {status === 'normal' && <CheckCircle2 className="w-4 h-4" />}
+                              ปกติ
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange(item.id, 'abnormal')}
+                              className={`flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border font-medium transition-all ${
+                                status === 'abnormal' 
+                                  ? 'bg-red-500 border-red-600 text-white shadow-inner' 
+                                  : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              {status === 'abnormal' && <AlertCircle className="w-4 h-4" />}
+                              ผิดปกติ
+                            </button>
+                          </div>
+
+                          {/* สถานะสำหรับแสดงตอน Print เท่านั้น */}
+                          <div className="hidden print-only font-bold">
+                            {status === 'normal' && <span className="text-green-600">[✓] ปกติ</span>}
+                            {status === 'abnormal' && <span className="text-red-600">[X] ผิดปกติ</span>}
+                            {!status && <span className="text-slate-400">[-] ยังไม่ตรวจสอบ</span>}
+                          </div>
+
+                        </div>
+
+                        {/* ช่องหมายเหตุ */}
+                        <div className="mt-3 pl-6 no-print">
+                           <input
+                              type="text"
+                              placeholder="ระบุหมายเหตุ (ถ้ามี)..."
+                              value={remark}
+                              onChange={(e) => handleRemarkChange(item.id, e.target.value)}
+                              className={`w-full text-sm p-2.5 rounded-lg border outline-none transition-colors ${
+                                status === 'abnormal' ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-200' : 'border-slate-200 bg-slate-50 focus:border-blue-400'
+                              }`}
+                            />
+                        </div>
+                        {/* หมายเหตุสำหรับ Print */}
+                        {remark && (
+                          <div className="hidden print-only mt-2 pl-6 text-sm text-slate-600 bg-slate-50 p-2 rounded border border-slate-200">
+                            <strong>หมายเหตุ:</strong> {remark}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* --- HISTORY TAB --- */}
+        {activeTab === 'history' && (
+          <div className="space-y-6 animate-in fade-in no-print">
+            <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+              <h2 className="font-semibold text-lg mb-4 text-slate-800 flex items-center gap-2 border-b pb-2">
+                <History className="w-5 h-5 text-blue-600" />
+                ประวัติการประเมินที่บันทึกไว้
+              </h2>
+
+              {savedHistory.length === 0 ? (
+                <div className="text-center py-12 text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                  <History className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <p className="font-medium text-slate-600">ยังไม่มีข้อมูลประวัติ</p>
+                  <p className="text-sm mt-1">ข้อมูลที่คุณกด "บันทึก" จะมาแสดงที่นี่</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {savedHistory.map((record) => (
+                    <div key={record.id} className="p-4 border border-slate-200 rounded-xl hover:border-blue-300 transition-colors bg-white shadow-sm">
+                      <div className="flex flex-col md:flex-row justify-between md:items-center gap-3">
+                        <div>
+                          <div className="font-bold text-lg text-blue-800">{record.metadata.machineName || 'ไม่ระบุชื่อเครื่อง'}</div>
+                          <div className="text-sm text-slate-600 mt-1">
+                            <span className="inline-block mr-3">📅 ตรวจสอบ: {record.metadata.date}</span>
+                            <span className="inline-block text-slate-400">⏱️ บันทึกระบบ: {record.timestamp}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2 md:mt-0">
+                          <button 
+                            onClick={() => handleExportExcel(record.metadata, record.checklistData)}
+                            className="px-3 py-2 bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors"
+                          >
+                            <FileSpreadsheet className="w-4 h-4"/> Excel
+                          </button>
+                          <button 
+                            onClick={() => handleDeleteHistory(record.id)}
+                            className="px-3 py-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4"/> ลบ
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* Bottom Navigation (Sticky for Mobile) */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around items-center p-2 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.06)] z-50 no-print">
+        <button 
+          onClick={() => setActiveTab('checklist')}
+          className={`flex flex-col items-center p-2 w-1/3 rounded-xl transition-all ${activeTab === 'checklist' ? 'text-blue-600 bg-blue-50' : 'text-slate-500 hover:bg-slate-50'}`}
+        >
+          <ClipboardCheck className={`w-6 h-6 mb-1 ${activeTab === 'checklist' ? 'scale-110' : ''}`} />
+          <span className="text-[11px] font-medium">ฟอร์มประเมิน</span>
+        </button>
+        
+        <button 
+          onClick={() => setActiveTab('dashboard')}
+          className={`flex flex-col items-center p-2 w-1/3 rounded-xl transition-all ${activeTab === 'dashboard' ? 'text-blue-600 bg-blue-50' : 'text-slate-500 hover:bg-slate-50'}`}
+        >
+          <LayoutDashboard className={`w-6 h-6 mb-1 ${activeTab === 'dashboard' ? 'scale-110' : ''}`} />
+          <span className="text-[11px] font-medium">Dashboard</span>
+        </button>
+
+        <button 
+          onClick={() => setActiveTab('history')}
+          className={`flex flex-col items-center p-2 w-1/3 rounded-xl transition-all ${activeTab === 'history' ? 'text-blue-600 bg-blue-50' : 'text-slate-500 hover:bg-slate-50'}`}
+        >
+          <History className={`w-6 h-6 mb-1 ${activeTab === 'history' ? 'scale-110' : ''}`} />
+          <span className="text-[11px] font-medium">ประวัติ</span>
+        </button>
+      </nav>
+
+    </div>
+  );
+}
